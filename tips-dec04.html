@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Разбор ошибок на доске — длинные нарды</title>
+  <style>
+    :root {
+      --bg: #14110f;
+      --card: #1d1815;
+      --muted: #28211d;
+      --border: #3a3029;
+      --fg: #f5f2ef;
+      --fg-muted: #b8afa6;
+      --accent: #d97706;
+      --best: #10b981;
+      --played: #f43f5e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+      padding: 14px;
+      background: var(--bg);
+      color: var(--fg);
+      line-height: 1.45;
+    }
+    .wrap {
+      max-width: 780px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+    }
+    h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      line-height: 1.25;
+    }
+    .sub {
+      margin: 4px 0 14px;
+      font-size: 13px;
+      color: var(--fg-muted);
+    }
+    .sub strong { color: var(--fg); }
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    @media (max-width: 600px) {
+      .tabs { grid-template-columns: 1fr; }
+      body { padding: 8px; }
+      .wrap { padding: 12px; border-radius: 12px; }
+    }
+    .tab-btn {
+      text-align: left;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--muted);
+      color: var(--fg);
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .tab-btn:hover { border-color: #5c4c42; }
+    .tab-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .tab-title { font-size: 13.5px; font-weight: 700; }
+    .tab-sub { font-size: 12px; opacity: 0.85; margin-top: 2px; }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .toggles {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .toggle-btn {
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--muted);
+      color: var(--fg);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .toggle-btn.active {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 12px;
+      color: var(--fg-muted);
+    }
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .line-best {
+      display: inline-block;
+      width: 16px;
+      height: 3px;
+      border-radius: 2px;
+      background: var(--best);
+    }
+    .line-played {
+      display: inline-block;
+      width: 16px;
+      height: 0;
+      border-top: 2px dashed var(--played);
+    }
+    .board-box {
+      width: 100%;
+      overflow: hidden;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: #2c1e16;
+    }
+    svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      user-select: none;
+    }
+    .info {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--muted);
+      font-size: 13.5px;
+    }
+    .moves-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 16px;
+      margin-bottom: 8px;
+      font-size: 13px;
+    }
+    .best-lbl { color: #34d399; font-weight: 700; }
+    .played-lbl { color: #fb7185; font-weight: 700; }
+    .loss-lbl { color: var(--fg-muted); }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      background: rgba(255, 255, 255, 0.08);
+      padding: 1px 5px;
+      border-radius: 5px;
+      font-size: 12.5px;
+    }
+    .takeaway { margin: 0; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Что делать на доске: разбор 3 реальных позиций (04.12)</h1>
+    <p class="sub">
+      Вид глазами игрока: ваша голова — <strong>24</strong> (справа сверху), движение против часовой стрелки в дом <strong>6–1</strong> (справа снизу).
+    </p>
+
+    <div class="tabs" id="tabs"></div>
+
+    <div class="controls">
+      <div class="toggles">
+        <button id="btn-both" class="toggle-btn">Оба хода</button>
+        <button id="btn-best" class="toggle-btn">Только лучший</button>
+        <button id="btn-played" class="toggle-btn">Только сыгранный</button>
+      </div>
+      <div class="legend">
+        <span class="legend-item"><span class="line-best"></span> Лучший ход</span>
+        <span class="legend-item"><span class="line-played"></span> Как сыграно</span>
+      </div>
+    </div>
+
+    <div class="board-box">
+      <svg id="board" viewBox="0 0 860 520" aria-label="Доска для длинных нард"></svg>
+    </div>
+
+    <div id="info" class="info"></div>
+  </div>
+
+  <script>
+    const POSITIONS = [
+      {
+        id: 'g05-15',
+        tabTitle: '1. Не застревай сзади',
+        tabSub: 'Партия 5, ход 15 · 5-2',
+        dice: [5, 2],
+        loss: '−0.445',
+        playedLabel: '20/15 15/13',
+        bestLabel: '21/16 23/21',
+        me:  [0,0,2,0,2,0, 1,0,0,1,0,0, 0,0,0,0,0,0, 0,1,1,0,1,6],
+        opp: [2,1,0,1,0,1, 0,1,0,0,0,5, 0,0,0,0,0,1, 2,0,0,1,0,0],
+        playedSteps: [{ from: 20, to: 15 }, { from: 15, to: 13 }],
+        bestSteps:   [{ from: 21, to: 16 }, { from: 23, to: 21 }],
+        focusPoints: [24, 23, 21],
+        takeaway: '<strong>Главная идея:</strong> сзади (на 24–21) ещё 8 ваших фишек, а соперник уже расставляет блок на 19–18. Вместо того чтобы гнать одну фишку в центре (20/15 15/13), нужно срочно выводить задние фишки (23/21 и 21/16), пока дорога не закрыта.'
+      },
+      {
+        id: 'g10-10',
+        tabTitle: '2. Освобождай голову',
+        tabSub: 'Партия 10, ход 10 · 6-5',
+        dice: [6, 5],
+        loss: '−0.295',
+        playedLabel: '8/2 24/19',
+        bestLabel: '24/18 11/6',
+        me:  [0,0,0,0,0,0, 1,1,0,1,1,0, 0,0,0,0,0,0, 0,1,1,1,1,7],
+        opp: [3,0,1,3,0,0, 0,0,0,0,0,7, 0,1,0,0,0,0, 0,0,0,0,0,0],
+        playedSteps: [{ from: 8, to: 2 }, { from: 24, to: 19 }],
+        bestSteps:   [{ from: 24, to: 18 }, { from: 11, to: 6 }],
+        focusPoints: [24, 18, 6],
+        takeaway: '<strong>Главная идея:</strong> на голове (24) всё ещё 7 фишек. Шестёрку выгоднее отдать на длинный уход с головы (24/18), а пятёркой занять вход в дом (11/6), вместо того чтобы «закапывать» фишку глубоко на 2-й пункт.'
+      },
+      {
+        id: 'g10-13',
+        tabTitle: '3. Дубль — выход с 24',
+        tabSub: 'Партия 10, ход 13 · 2-2',
+        dice: [2, 2, 2, 2],
+        loss: '−0.292',
+        playedLabel: '13/11 11/9 10/8 7/5',
+        bestLabel: '24/22 13/11 11/9 10/8',
+        me:  [0,1,0,0,0,0, 1,0,0,1,1,0, 1,0,0,0,0,0, 1,1,1,1,1,5],
+        opp: [3,0,2,3,0,2, 0,0,0,0,0,4, 0,1,0,0,0,0, 0,0,0,0,0,0],
+        playedSteps: [{ from: 13, to: 11 }, { from: 11, to: 9 }, { from: 10, to: 8 }, { from: 7, to: 5 }],
+        bestSteps:   [{ from: 24, to: 22 }, { from: 13, to: 11 }, { from: 11, to: 9 }, { from: 10, to: 8 }],
+        focusPoints: [24, 22],
+        takeaway: '<strong>Главная идея:</strong> в длинных нардах с головы обычно снимается только одна фишка за ход. Когда на 24 ещё стоят 5 фишек, нельзя тратить все 4 шага дубля на возню в середине (7/5) — один шаг обязательно должен снимать фишку с головы (24/22).'
+      }
+    ];
+
+    let activeIdx = 0;
+    let mode = 'both';
+    let currentPos = POSITIONS[0];
+
+    const VB_W = 860, VB_H = 520;
+    const LEFT = 26, PT_W = 60, BAR_W = 48;
+    const TOP_Y = 34, BOT_Y = 486, PT_H = 192, R = 19;
+
+    function ptGeom(n) {
+      const top = n >= 13;
+      const col = top ? n - 13 : 12 - n;
+      const cx = LEFT + col * PT_W + PT_W / 2 + (col >= 6 ? BAR_W : 0);
+      return { n, top, cx, baseY: top ? TOP_Y : BOT_Y, apexY: top ? TOP_Y + PT_H : BOT_Y - PT_H };
+    }
+
+    function stackY(top, idx, count) {
+      const maxSpan = PT_H - 18;
+      const step = Math.min(2 * R - 2, count > 1 ? (maxSpan - 2 * R) / Math.max(count - 1, 1) : 2 * R);
+      const actualStep = count <= 5 ? 2 * R - 3 : Math.min(2 * R - 3, step);
+      return top ? TOP_Y + R + 2 + idx * actualStep : BOT_Y - R - 2 - idx * actualStep;
+    }
+
+    function topCheckerPos(n, meArr, oppArr) {
+      const g = ptGeom(n);
+      const cnt = (meArr[n - 1] || 0) + (oppArr[n - 1] || 0);
+      return { x: g.cx, y: stackY(g.top, Math.max(0, cnt - 1), Math.max(cnt, 1)) };
+    }
+
+    function el(tag, attrs = {}, text = '') {
+      const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+      if (text) node.textContent = text;
+      return node;
+    }
+
+    function drawArrow(svg, fromPt, toPt, color, dashed, offsetX, labelText) {
+      const p1 = topCheckerPos(fromPt, currentPos.me, currentPos.opp);
+      const g2 = ptGeom(toPt);
+      const endCount = (currentPos.me[toPt - 1] || 0) + (currentPos.opp[toPt - 1] || 0);
+      const p2 = { x: g2.cx, y: stackY(g2.top, endCount, endCount + 1) };
+
+      const x1 = p1.x + offsetX, y1 = p1.y;
+      const x2 = p2.x + offsetX, y2 = p2.y;
+      const dx = x2 - x1, dy = y2 - y1;
+      const dist = Math.hypot(dx, dy) || 1;
+      const sameRow = (fromPt >= 13) === (toPt >= 13);
+      const bend = sameRow ? (fromPt >= 13 ? 34 : -34) : 18;
+      const mx = (x1 + x2) / 2 + (-dy / dist) * bend;
+      const my = (y1 + y2) / 2 + (dx / dist) * bend;
+
+      svg.appendChild(el('path', {
+        d: `M ${x1} ${y1} Q ${mx} ${my} ${x2} ${y2}`,
+        fill: 'none',
+        stroke: color,
+        'stroke-width': dashed ? '3' : '3.6',
+        'stroke-linecap': 'round',
+        'stroke-dasharray': dashed ? '7 5' : 'none',
+        'marker-end': dashed ? 'url(#arrow-played)' : 'url(#arrow-best)',
+        opacity: '0.95'
+      }));
+
+      if (labelText) {
+        const lx = (x1 + 2 * mx + x2) / 4;
+        const ly = (y1 + 2 * my + y2) / 4;
+        svg.appendChild(el('rect', {
+          x: lx - 24, y: ly - 10, width: 48, height: 20, rx: 6,
+          fill: '#18181b', stroke: color, 'stroke-width': '1.5', opacity: '0.94'
+        }));
+        svg.appendChild(el('text', {
+          x: lx, y: ly + 4, 'text-anchor': 'middle',
+          fill: '#ffffff', 'font-size': '12', 'font-weight': '700'
+        }, labelText));
+      }
+    }
+
+    function renderBoard() {
+      currentPos = POSITIONS[activeIdx];
+      const svg = document.getElementById('board');
+      svg.innerHTML = '';
+
+      const defs = el('defs');
+      const mkBest = el('marker', { id: 'arrow-best', viewBox: '0 0 10 10', refX: '8', refY: '5', markerWidth: '6.5', markerHeight: '6.5', orient: 'auto-start-reverse' });
+      mkBest.appendChild(el('path', { d: 'M 0 1.5 L 9 5 L 0 8.5 z', fill: '#10b981' }));
+      const mkPlayed = el('marker', { id: 'arrow-played', viewBox: '0 0 10 10', refX: '8', refY: '5', markerWidth: '6.5', markerHeight: '6.5', orient: 'auto-start-reverse' });
+      mkPlayed.appendChild(el('path', { d: 'M 0 1.5 L 9 5 L 0 8.5 z', fill: '#f43f5e' }));
+      defs.appendChild(mkBest);
+      defs.appendChild(mkPlayed);
+      svg.appendChild(defs);
+
+      svg.appendChild(el('rect', { x: 0, y: 0, width: VB_W, height: VB_H, fill: '#2c1e16' }));
+      svg.appendChild(el('rect', { x: LEFT - 4, y: TOP_Y, width: 6 * PT_W + 8, height: BOT_Y - TOP_Y, rx: 6, fill: '#3d2a1f' }));
+      svg.appendChild(el('rect', { x: LEFT + 6 * PT_W + BAR_W - 4, y: TOP_Y, width: 6 * PT_W + 8, height: BOT_Y - TOP_Y, rx: 6, fill: '#3d2a1f' }));
+
+      const barX = LEFT + 6 * PT_W + BAR_W / 2;
+      svg.appendChild(el('rect', { x: LEFT + 6 * PT_W + 4, y: TOP_Y, width: BAR_W - 8, height: BOT_Y - TOP_Y, fill: '#231710' }));
+      svg.appendChild(el('rect', { x: LEFT + 6 * PT_W + BAR_W, y: BOT_Y - 12, width: 6 * PT_W, height: 10, rx: 3, fill: '#10b981', opacity: '0.28' }));
+      svg.appendChild(el('text', { x: LEFT + 9 * PT_W + BAR_W, y: 262, 'text-anchor': 'middle', fill: '#9ca3af', 'font-size': '12', 'font-weight': '600' }, '← направление движения (против часовой)'));
+
+      for (let n = 1; n <= 24; n++) {
+        const g = ptGeom(n);
+        const dark = n % 2 === 1;
+        const pts = `${g.cx - PT_W / 2 + 2},${g.baseY} ${g.cx + PT_W / 2 - 2},${g.baseY} ${g.cx},${g.apexY}`;
+        const isFocus = currentPos.focusPoints.includes(n);
+        svg.appendChild(el('polygon', {
+          points: pts,
+          fill: dark ? '#5b3c29' : '#8e674b',
+          stroke: isFocus ? '#fbbf24' : 'none',
+          'stroke-width': isFocus ? '1.8' : '0',
+          opacity: '0.92'
+        }));
+
+        const numY = g.top ? 22 : VB_H - 12;
+        const label = n === 24 ? '24 ★' : String(n);
+        svg.appendChild(el('text', {
+          x: g.cx, y: numY, 'text-anchor': 'middle',
+          fill: n === 24 ? '#fbbf24' : (n <= 6 ? '#6ee7b7' : '#d6d3d1'),
+          'font-size': '12', 'font-weight': (n === 24 || isFocus) ? '700' : '500'
+        }, label));
+      }
+
+      const diceY = VB_H / 2;
+      [currentPos.dice[0], currentPos.dice[1]].forEach((d, idx) => {
+        const dy = diceY + (idx === 0 ? -24 : 24);
+        svg.appendChild(el('rect', { x: barX - 16, y: dy - 16, width: 32, height: 32, rx: 7, fill: '#fafaf9', stroke: '#d6d3d1', 'stroke-width': '1.5' }));
+        svg.appendChild(el('text', { x: barX, y: dy + 6, 'text-anchor': 'middle', fill: '#18181b', 'font-size': '16', 'font-weight': '800' }, String(d)));
+      });
+      if (currentPos.dice.length === 4) {
+        svg.appendChild(el('text', { x: barX, y: diceY + 58, 'text-anchor': 'middle', fill: '#fbbf24', 'font-size': '12', 'font-weight': '700' }, '×4'));
+      }
+
+      for (let n = 1; n <= 24; n++) {
+        const g = ptGeom(n);
+        const meCnt = currentPos.me[n - 1];
+        const oppCnt = currentPos.opp[n - 1];
+        const cnt = meCnt || oppCnt;
+        if (!cnt) continue;
+        const isMe = meCnt > 0;
+        const shown = Math.min(cnt, 5);
+        for (let i = 0; i < shown; i++) {
+          const cy = stackY(g.top, i, shown);
+          svg.appendChild(el('circle', {
+            cx: g.cx, cy, r: R,
+            fill: isMe ? '#f5f0e6' : '#1f2937',
+            stroke: isMe ? '#785a3c' : '#9ca3af',
+            'stroke-width': '2'
+          }));
+          if (i === shown - 1 && cnt > 1) {
+            svg.appendChild(el('text', {
+              x: g.cx, y: cy + 5, 'text-anchor': 'middle',
+              fill: isMe ? '#1c1917' : '#f9fafb',
+              'font-size': '13', 'font-weight': '800'
+            }, String(cnt)));
+          }
+        }
+      }
+
+      if (mode === 'both' || mode === 'played') {
+        currentPos.playedSteps.forEach((s) => drawArrow(svg, s.from, s.to, '#f43f5e', true, mode === 'both' ? -5 : 0, `${s.from}/${s.to}`));
+      }
+      if (mode === 'both' || mode === 'best') {
+        currentPos.bestSteps.forEach((s) => drawArrow(svg, s.from, s.to, '#10b981', false, mode === 'both' ? 5 : 0, `${s.from}/${s.to}`));
+      }
+    }
+
+    function renderUI() {
+      const tabsEl = document.getElementById('tabs');
+      tabsEl.innerHTML = '';
+      POSITIONS.forEach((p, idx) => {
+        const btn = document.createElement('button');
+        btn.className = `tab-btn ${idx === activeIdx ? 'active' : ''}`;
+        btn.innerHTML = `<div class="tab-title">${p.tabTitle}</div><div class="tab-sub">${p.tabSub}</div>`;
+        btn.onclick = () => { activeIdx = idx; renderUI(); };
+        tabsEl.appendChild(btn);
+      });
+
+      ['both', 'best', 'played'].forEach((m) => {
+        const b = document.getElementById('btn-' + m);
+        b.classList.toggle('active', mode === m);
+        b.onclick = () => { mode = m; renderUI(); };
+      });
+
+      const pos = POSITIONS[activeIdx];
+      document.getElementById('info').innerHTML = `
+        <div class="moves-row">
+          <span><span class="best-lbl">Лучший ход:</span> <code>${pos.bestLabel}</code></span>
+          <span><span class="played-lbl">Сыграно:</span> <code>${pos.playedLabel}</code></span>
+          <span class="loss-lbl">Цена ошибки: <strong>${pos.loss}</strong></span>
+        </div>
+        <p class="takeaway">${pos.takeaway}</p>
+      `;
+
+      renderBoard();
+    }
+
+    renderUI();
+  </script>
+</body>
+</html>
